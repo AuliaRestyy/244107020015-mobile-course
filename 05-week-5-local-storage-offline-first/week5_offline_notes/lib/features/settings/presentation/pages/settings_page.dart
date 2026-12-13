@@ -1,3 +1,6 @@
+import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +18,8 @@ class SettingsPage extends ConsumerWidget {
     final darkAsync = ref.watch(darkModeProvider);
     final lastOpened = ref.watch(lastOpenedProvider);
     final forceOffline = ref.watch(forceOfflineProvider);
+    final canTestMonitoring =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
     return Scaffold(
       appBar: AppBar(
@@ -62,6 +67,71 @@ class SettingsPage extends ConsumerWidget {
               'Aplikasi ini offline-first: semua catatan tersimpan di SQLite '
               'lokal (sqflite) dan tetap dapat dibaca/ditulis tanpa internet.',
               style: TextStyle(fontSize: 12),
+            ),
+          ),
+          const Divider(),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text(
+              'Uji monitoring (beta)',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              canTestMonitoring
+                  ? 'Hanya tersedia di Android. Event Analytics hanya berisi '
+                        'nama event dan parameter screen_name; error Crashlytics '
+                        'hanya berisi jejak teknis tanpa data pribadi.'
+                  : 'Hanya tersedia di Android.',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FilledButton.tonal(
+                  key: const ValueKey('monitoring-analytics-beta-feedback'),
+                  onPressed: canTestMonitoring
+                      ? () async {
+                          await FirebaseAnalytics.instance.logEvent(
+                            name: 'beta_feedback_sent',
+                            parameters: const <String, Object>{
+                              'screen_name': 'settings',
+                            },
+                          );
+                        }
+                      : null,
+                  child: const Text('Kirim event Analytics beta_feedback_sent'),
+                ),
+                const SizedBox(height: 8),
+                FilledButton.tonal(
+                  key: const ValueKey('monitoring-crashlytics-non-fatal'),
+                  onPressed: canTestMonitoring
+                      ? () async {
+                          await FirebaseCrashlytics.instance.recordError(
+                            StateError('Uji error non-fatal Crashlytics'),
+                            StackTrace.current,
+                            reason: 'beta_monitoring_test',
+                          );
+                        }
+                      : null,
+                  child: const Text('Kirim error non-fatal Crashlytics'),
+                ),
+                const SizedBox(height: 8),
+                FilledButton.tonal(
+                  key: const ValueKey('monitoring-crashlytics-fatal'),
+                  onPressed: canTestMonitoring
+                      ? () {
+                          FirebaseCrashlytics.instance.crash();
+                        }
+                      : null,
+                  child: const Text('Crash fatal uji (Crashlytics)'),
+                ),
+              ],
             ),
           ),
         ],
